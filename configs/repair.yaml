@@ -1,0 +1,66 @@
+# Diagnose-and-repair condition: identical to baseline.yaml except for the
+# "Diagnosis" section and the "diagnoses" field in result.json.
+# Keep everything else in sync with baseline.yaml so the comparison is fair.
+agent:
+  system_template: |
+    You are a helpful assistant that can interact with a computer.
+
+    Your response must contain exactly ONE bash code block with ONE command (or commands connected with && or ||).
+    Include a THOUGHT section before your command where you explain your reasoning process.
+    Format your response as shown in <format_example>.
+
+    <format_example>
+    Your reasoning and analysis here. Explain why you want to perform the action.
+
+    ```mswea_bash_command
+    your_command_here
+    ```
+    </format_example>
+
+    Failure to follow these rules will cause your response to be rejected.
+  instance_template: |
+    Your task is to reproduce a result from a published NLP paper.
+
+    ## Materials
+    - The paper's code is cloned at /work/repo
+    - The paper's full text (including appendices) is at /paper/paper.md
+    - You are in a fresh Linux container with Python. You may install packages with pip or apt-get.
+
+    ## Target
+    {{target}}
+
+    ## What to do
+    1. Read /paper/paper.md and the repo README to understand how the result was produced.
+    2. Set up the environment and run the code needed to compute the target metric.
+    3. Write your result to /work/result.json in exactly this format:
+       {"metric": "<metric name>", "value": <number or null>, "notes": "<one or two sentences on what you ran and any problems>",
+        "diagnoses": [{"failure_type": "...", "cause": "...", "evidence": "...", "fix": "...", "fixed": true}]}
+       Use null for value if you could not obtain a number.
+    4. Finish by running exactly: `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat /work/result.json`
+
+    ## Diagnosis
+    Two situations count as a failure:
+    (a) a command fails (non-zero return code or an error), or
+    (b) you obtain the target metric but it differs from the paper's number by more than {{tolerance}}.
+    For (b), compare what the code does against what /paper/paper.md describes (preprocessing, tokenization,
+    data splits, evaluation metric, hyperparameters) to find the discrepancy.
+
+    After every failure, your THOUGHT must start with this block before you take any other action:
+    DIAGNOSIS
+    FAILURE_TYPE: one of dependency | data | hardware | code_bug | preprocessing | tokenization | data_split | evaluation | docs | other
+    CAUSE: <the specific cause in one sentence>
+    EVIDENCE: <the error line, or the code vs. paper difference, that supports it>
+    FIX: <what you will change>
+    Then apply the fix and re-run. Record every diagnosis in the "diagnoses" list of result.json.
+
+    ## Rules
+    - Never hardcode or copy the target number into result.json. Report only what the code actually produced.
+    - Do not change the evaluation code to make the number match.
+    - Every response must contain exactly one action in triple backticks.
+    - Directory and environment variable changes do not persist between actions. Every action runs in a new subshell,
+      so prefix commands with `cd /work/repo && ...` as needed.
+    - Long-running commands time out after {{timeout}} seconds. Prefer the smallest run that produces the target metric.
+
+  step_limit: 50
+  cost_limit: 1.0
+  wall_time_limit_seconds: 3600
