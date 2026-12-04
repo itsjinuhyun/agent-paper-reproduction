@@ -1,63 +1,73 @@
-# Agent reproduction harness
+# Agent Paper Reproduction
 
-Runs mini-swe-agent (v2.4.6) on one paper's repo inside a fresh Docker container, then scores the result.
+**Question:** can an AI coding agent reproduce a published NLP result on its own, and when it fails, why?
+
+Each paper comes with its public code and one target number from its main results table. An agent gets the code and
+the paper's text in a fresh Docker container and tries to produce that number. It counts as reproduced if it lands
+within 1% of the target.
+
+**Phases**
+1. **Baseline:** the agent tries with no hints.
+2. **Repair:** only for failed papers. Same prompt, plus a required diagnosis before each fix. Each failed paper also
+   gets a second plain baseline run, to tell a real improvement from luck.
+3. **Injected faults:** a crash or a silent bug is planted in papers that reproduced. Does the agent find it?
+
+Every failure is labeled by hand: **agent** (it made a mistake), **paper** (missing or wrong information), or
+**setup** (dead links, broken dependencies, provider blocks).
+
+## How it works
+- **Agent:** [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) v2.4.6, unmodified. It only has a terminal:
+  each step, the model writes one shell command, sees the output, and decides the next one.
+- **Model:** Claude Haiku 5.5 via OpenRouter, the same for every run. Don't pass `--model`.
+- **`run.py`:** starts the container, clones the paper's code at a fixed commit, runs the agent, scores the number
+  it reports, and logs everything to `runs/`.
 
 ## Setup (once)
-1. Start Docker Desktop.
-2. `uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python mini-swe-agent==2.4.6`
-3. Store your OpenRouter key (it prompts for it; never commit it): `.venv/bin/mini-extra config set OPENROUTER_API_KEY`
+1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. Install [uv](https://docs.astral.sh/uv/), then:
+   ```
+   uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python mini-swe-agent==2.4.6
+   ```
+3. Store the OpenRouter key (it prompts for it; never commit it):
+   ```
+   .venv/bin/mini-extra config set OPENROUTER_API_KEY
+   ```
+4. Test the setup (free, no API calls):
+   ```
+   .venv/bin/python run.py papers/_smoke --condition baseline --smoke
+   ```
 
-## Check the plumbing (no API key needed)
-```
-.venv/bin/python run.py papers/_smoke --condition baseline --smoke
-```
-
-## Real run
+## Running
 ```
 .venv/bin/python run.py papers/<paper_id> --condition baseline
 .venv/bin/python run.py papers/<paper_id> --condition repair
 .venv/bin/python run.py papers/<paper_id> --condition repair --fault faults/<fault>.sh
 ```
-Model: Claude Haiku 5.5 via OpenRouter (`openrouter/anthropic/claude-haiku-5.5`) is the default. Use it for every run;
-don't pass `--model`. Fixed in `run.py`: served by Anthropic only (no fallback host), prompt caching on (lowers cost
-only), sampling and effort at the model's defaults. Cost per call comes from OpenRouter's bill. Earlier baselines on
-Claude Sonnet 5.5 are kept in `runs/results.csv` as a second-model comparison. gpt-oss-120b was tried and dropped
-(rushed at medium effort, over 10 min per run at high effort).
+Each run takes 1 to 10 minutes and costs about $0.01. Pull before running and push your `runs/` afterwards, so nobody
+repeats a run.
 
-## Adding a paper
-Make `papers/<paper_id>/` with two files:
+**Blocked runs:** Anthropic's safety filter sometimes refuses by mistake (the run ends with `RepeatedFormatError`
+and `refusal` in its log). Rerun it once. If it is blocked again, label it a setup failure.
 
-- `task.yaml`: `id`, `repo_url`, `commit` (pin it), `image` (e.g. `python:3.7`), `target` (sentence shown to the agent,
-  e.g. "Table 2 reports 87.3 macro-F1 on SST-2 test"), `target_value` (87.3), `tolerance` (e.g. 1.0)
-- `paper.md`: the paper's full text (see rules below)
+**Limits per run:** 50 steps, $1, 1 hour, and 15 minutes per command (the command is stopped and the agent goes on).
+A run that hits a limit is checked by hand, not counted as a failure.
 
 ## Layout
 | Path | What |
 |---|---|
-| `configs/baseline.yaml` | Prompt for the baseline condition |
-| `configs/repair.yaml` | Same prompt + required DIAGNOSIS block. Keep the rest identical to baseline |
-| `faults/*.sh` | Injected faults; run inside `/work/repo` after cloning, then hidden from git |
-| `runs/<run_id>/` | `trajectory.json` (full agent log), `result.json`, `summary.json`, `agent_diff.patch`, `setup_log.json` |
-| `runs/results.csv` | One row per run, for analysis |
-| `papers/_dropped/` | Papers removed from the set (reasons in the tracker's exclusion log) |
-| `sources/` | Original PDFs of the papers |
+| `papers/<id>/task.yaml` | Repo, commit, Docker image, target number and tolerance |
+| `papers/<id>/paper.md` | The paper's full text, which the agent can read |
+| `papers/_dropped/` | Papers removed from the set |
+| `configs/baseline.yaml`, `configs/repair.yaml` | Instructions for the agent; identical except the diagnosis part |
+| `faults/` | Scripts that plant a bug in the cloned code |
+| `runs/<run_id>/` | One folder per run: full agent log, result, score, the agent's code changes |
+| `runs/results.csv` | One row per run |
+| `sources/` | Original PDFs (not shown to the agent) |
 
-Limits: $20 total across all runs (`--budget`); per run 50 steps, $1.00, 1 hour; 15 min per command (the command is
-killed at the limit and the agent continues). These are safety nets sized well above observed runs (5–29 steps),
-so a run that hits one is labeled "hit limit" and checked by hand, not counted as a failure to reproduce (change with
-`--step-limit`, `--cost-limit`, or `command_timeout` in task.yaml). The $20 check only counts runs logged on your own
-machine, so agree on a per-person limit.
-
-## Project rules for adding papers
-- **Inclusion (all must hold):** (1) the target number is produced by Python code; (2) runs on a CPU laptop: no GPU,
-  neural models only if saved outputs ship or a base-size model runs on a small test set, downloads < ~5 GB;
-  (3) no separate server or outside service; (4) code and data were publicly linked without sign-up (dead links stay in);
-  (5) one target per paper: main results table, the paper's own method, first column. Excluded papers and reasons are
-  logged in the tracker.
-- **Commit:** the last commit on or before the paper's publication date; if the code was uploaded later, the first
-  commit that contains the code.
-- **Image:** `python:2.7` if the code at that commit is Python 2 only; otherwise the newest Python 3 release out at the
-  commit date.
-- **Target / tolerance:** the tracker's target; tolerance = 1% of the target value (e.g. 97.92 → ±0.9792).
-- **paper.md:** the full paper text, references and appendices included, extracted automatically with `pdftotext`.
-  No hand-picking of sections. The source PDFs are in `sources/` (not shown to the agent).
+## Rules for adding a paper
+- **Include only if:** the number comes from Python code; it runs on a laptop CPU (downloads < ~5 GB); no outside
+  service is needed; code and data were public without sign-up.
+- **Target:** one number from the main results table, the paper's own method, first column. Tolerance = 1% of it.
+- **Commit:** the last commit on or before the publication date (or the first commit with code, if uploaded later).
+- **Image:** `python:2.7` for Python 2 code, otherwise the newest Python 3 at the commit date.
+- **paper.md:** the full text from `pdftotext`, nothing removed.
