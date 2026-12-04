@@ -31,12 +31,7 @@ from minisweagent.environments.docker import DockerEnvironment  # noqa: E402
 
 ROOT = Path(__file__).parent
 LOCAL_PROVIDERS = {"ollama", "ollama_chat", "hosted_vllm", "lm_studio"}
-DEFAULT_MODEL = "openrouter/openai/gpt-oss-120b"  # project model: same for every run
-OPENROUTER_KWARGS = {
-    # Always the same server and full-precision weights (bf16), never a fallback, so runs are comparable.
-    "provider": {"only": ["deepinfra"], "quantizations": ["bf16"], "allow_fallbacks": False},
-    "reasoning": {"effort": "medium"},
-}
+DEFAULT_MODEL = "openrouter/anthropic/claude-haiku-5.5"  # project model: same for every run
 CONTAINER_ENV = {"PAGER": "cat", "MANPAGER": "cat", "LESS": "-R", "PIP_PROGRESS_BAR": "off", "TQDM_DISABLE": "1"}
 
 
@@ -95,8 +90,13 @@ def make_model(args, task):
         from minisweagent.models.openrouter_textbased_model import OpenRouterTextbasedModel
 
         model_cfg["model_kwargs"].pop("drop_params", None)  # litellm-only option
-        model_cfg["model_kwargs"].update(OPENROUTER_KWARGS)
-        return OpenRouterTextbasedModel(model_name=args.model.removeprefix("openrouter/"), **model_cfg)
+        model_name = args.model.removeprefix("openrouter/")
+        if model_name.startswith("anthropic/"):
+            # Served by Anthropic itself, never a fallback host, so every run hits the same server.
+            model_cfg["model_kwargs"]["provider"] = {"only": ["anthropic"], "allow_fallbacks": False}
+            # Prompt caching: the agent resends its whole history each step; caching only lowers the price.
+            model_cfg["set_cache_control"] = "default_end"
+        return OpenRouterTextbasedModel(model_name=model_name, **model_cfg)
 
     from minisweagent.models.litellm_textbased_model import LitellmTextbasedModel
 

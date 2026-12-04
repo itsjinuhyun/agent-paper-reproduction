@@ -18,10 +18,11 @@ Runs mini-swe-agent (v2.4.6) on one paper's repo inside a fresh Docker container
 .venv/bin/python run.py papers/<paper_id> --condition repair
 .venv/bin/python run.py papers/<paper_id> --condition repair --fault faults/<fault>.sh
 ```
-Model: gpt-oss-120b via OpenRouter (`openrouter/openai/gpt-oss-120b`) is the default. Use it for every run; don't pass
-`--model`. Fixed in `run.py`: one server (DeepInfra, full-precision bf16, no fallback), reasoning effort medium, sampling
-at the model's defaults. Cost per call comes from OpenRouter's bill. Earlier baselines on Claude Sonnet 5.5 are kept in
-`runs/results.csv` as a second-model comparison.
+Model: Claude Haiku 5.5 via OpenRouter (`openrouter/anthropic/claude-haiku-5.5`) is the default. Use it for every run;
+don't pass `--model`. Fixed in `run.py`: served by Anthropic only (no fallback host), prompt caching on (lowers cost
+only), sampling and effort at the model's defaults. Cost per call comes from OpenRouter's bill. Earlier baselines on
+Claude Sonnet 5.5 are kept in `runs/results.csv` as a second-model comparison. gpt-oss-120b was tried and dropped
+(rushed at medium effort, over 10 min per run at high effort).
 
 ## Adding a paper
 Make `papers/<paper_id>/` with two files:
