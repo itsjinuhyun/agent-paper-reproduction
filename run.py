@@ -184,7 +184,9 @@ def main():
 
     fault_name = args.fault.stem if args.fault else "none"
     run_id = f"{task['id']}__{args.condition}__{fault_name}__{datetime.now():%Y%m%d-%H%M%S}"
-    out_dir = ROOT / "runs" / run_id
+    # one folder per model, e.g. runs/claude-haiku-5.5/<run_id>
+    model_dir = "smoke" if args.smoke else args.model.split("/")[-1]
+    out_dir = ROOT / "runs" / model_dir / run_id
     out_dir.mkdir(parents=True)
     print(f"[run] {run_id}")
 

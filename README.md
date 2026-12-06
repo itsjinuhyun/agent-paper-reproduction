@@ -13,7 +13,8 @@ within 1% of the target.
 3. **Injected faults:** a crash or a silent bug is planted in papers that reproduced. Does the agent find it?
 
 Every failure is labeled by hand: **agent** (it made a mistake), **paper** (missing or wrong information), or
-**setup** (dead links, broken dependencies, provider blocks).
+**setup** (dead links, broken dependencies, provider blocks). Labels go in `runs/labels.csv`. Before calling a failure setup or paper, check whether another
+model reproduced the same paper: if any run did, the cause was the agent.
 
 ## How it works
 - **Agent:** [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) v2.4.6, unmodified. It only has a terminal:
@@ -60,8 +61,9 @@ A run that hits a limit is checked by hand, not counted as a failure.
 | `papers/_dropped/` | Papers removed from the set |
 | `configs/baseline.yaml`, `configs/repair.yaml` | Instructions for the agent; identical except the diagnosis part |
 | `faults/` | Scripts that plant a bug in the cloned code |
-| `runs/<run_id>/` | One folder per run: full agent log, result, score, the agent's code changes |
-| `runs/results.csv` | One row per run |
+| `runs/<model>/<run_id>/` | One folder per run, grouped by model (e.g. `runs/claude-haiku-5.5/`): full agent log, result, score, the agent's code changes |
+| `runs/results.csv` | One row per run, all models (see the `model` column) |
+| `runs/labels.csv` | Hand label (agent / paper / setup) and evidence for each failed run; joins on `run_id` |
 | `sources/` | Original PDFs (not shown to the agent) |
 
 ## Rules for adding a paper
