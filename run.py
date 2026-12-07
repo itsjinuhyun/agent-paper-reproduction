@@ -11,6 +11,7 @@ Examples:
   python run.py papers/_smoke --condition baseline --smoke            # no API key needed
   python run.py papers/<paper_id> --condition baseline
   python run.py papers/<paper_id> --condition repair --fault faults/lowercase_removed.sh
+  python run.py papers/<paper_id> --condition baseline --supplied   # also mount supplied/<paper_id> at /supplied
 """
 
 import argparse
@@ -155,6 +156,8 @@ def main():
     ap.add_argument("--condition", choices=["baseline", "repair"], required=True)
     ap.add_argument("--model", default=os.getenv("MSWEA_MODEL_NAME", DEFAULT_MODEL))
     ap.add_argument("--fault", type=Path, help="shell script run inside /work/repo after cloning")
+    ap.add_argument("--supplied", action="store_true",
+                    help="mount supplied/<paper_id> (materials missing from the release) read-only at /supplied")
     ap.add_argument("--step-limit", type=int)
     ap.add_argument("--cost-limit", type=float)
     ap.add_argument("--smoke", action="store_true", help="scripted fake model; tests the plumbing without an API key")
@@ -183,7 +186,12 @@ def main():
         agent_cfg["cost_limit"] = min(agent_cfg["cost_limit"], remaining)
 
     fault_name = args.fault.stem if args.fault else "none"
-    run_id = f"{task['id']}__{args.condition}__{fault_name}__{datetime.now():%Y%m%d-%H%M%S}"
+    materials = "supplied" if args.supplied else "original"
+    supplied_dir = ROOT / "supplied" / task["id"]
+    if args.supplied and not supplied_dir.is_dir():
+        raise SystemExit(f"--supplied: no folder {supplied_dir}")
+    condition_label = args.condition + ("-supplied" if args.supplied else "")
+    run_id = f"{task['id']}__{condition_label}__{fault_name}__{datetime.now():%Y%m%d-%H%M%S}"
     # one folder per model, e.g. runs/claude-haiku-5.5/<run_id>
     model_dir = "smoke" if args.smoke else args.model.split("/")[-1]
     out_dir = ROOT / "runs" / model_dir / run_id
@@ -196,13 +204,18 @@ def main():
         env=CONTAINER_ENV,
         timeout=task.get("command_timeout", 900),
         pull_timeout=900,
-        run_args=["--rm", "-v", f"{paper_dir}:/paper:ro"],
+        run_args=["--rm", "-v", f"{paper_dir}:/paper:ro"]
+        + (["-v", f"{supplied_dir}:/supplied:ro"] if args.supplied else []),
     )
     started = time.time()
     try:
         setup_log = setup_container(env, task, args.fault)
         agent = DefaultAgent(make_model(args, task), env, output_path=out_dir / "trajectory.json", **agent_cfg)
-        exit_info = agent.run(task=task["target"], target=task["target"], tolerance=task["tolerance"])
+        target = task["target"]
+        if args.supplied:
+            target += (" Materials missing from the original release are provided read-only at /supplied;"
+                       " /supplied/SOURCE.md says what they are.")
+        exit_info = agent.run(task=target, target=target, tolerance=task["tolerance"])
 
         raw = env.execute({"command": "cat /work/result.json"})["output"]
         try:
@@ -218,6 +231,7 @@ def main():
         "paper": task["id"],
         "condition": args.condition,
         "fault": fault_name,
+        "materials": materials,
         "model": "smoke" if args.smoke else args.model,
         "exit_status": exit_info.get("exit_status"),
         "steps": agent.n_calls,
@@ -235,6 +249,11 @@ def main():
 
     results_csv = ROOT / "runs" / "results.csv"
     new_file = not results_csv.exists()
+    if not new_file:
+        with results_csv.open() as f:
+            header = next(csv.reader(f))
+        if header != list(summary):
+            raise SystemExit(f"results.csv columns {header} do not match {list(summary)}; summary.json was saved")
     with results_csv.open("a", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(summary))
         if new_file:

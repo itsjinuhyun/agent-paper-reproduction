@@ -44,6 +44,9 @@ model reproduced the same paper: if any run did, the cause was the agent.
 .venv/bin/python run.py papers/<paper_id> --condition repair
 .venv/bin/python run.py papers/<paper_id> --condition repair --fault faults/<fault>.sh
 ```
+Add `--supplied` to also mount `supplied/<paper_id>/` read-only at `/supplied` and tell the agent about it. Use it
+only for papers whose materials are missing from the release (see `supplied/README.md`). These runs are logged with
+`materials` = `supplied` in `results.csv` and `-supplied` in the run id; all other runs are `original`.
 Each run takes 1 to 10 minutes and costs about $0.01. Pull before running and push your `runs/` afterwards, so nobody
 repeats a run.
 
@@ -64,6 +67,7 @@ A run that hits a limit is checked by hand, not counted as a failure.
 | `runs/<model>/<run_id>/` | One folder per run, grouped by model (e.g. `runs/claude-haiku-5.5/`): full agent log, result, score, the agent's code changes |
 | `runs/results.csv` | One row per run, all models (see the `model` column) |
 | `runs/labels.csv` | Hand label (agent / paper / setup) and evidence for each failed run; joins on `run_id` |
+| `supplied/<id>/` | Materials missing from a paper's release, found by us (kept out of `/paper` on purpose) |
 | `sources/` | Original PDFs (not shown to the agent) |
 
 ## Rules for adding a paper
