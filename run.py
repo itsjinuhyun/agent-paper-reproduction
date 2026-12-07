@@ -8,9 +8,8 @@ Each run:
   5. reads /work/result.json, scores it against the target, and logs everything under runs/
 
 Examples:
-  python run.py papers/_smoke --condition baseline --smoke            # no API key needed
   python run.py papers/<paper_id> --condition baseline
-  python run.py papers/<paper_id> --condition repair --fault faults/lowercase_removed.sh
+  python run.py papers/<paper_id> --condition repair --fault faults/<fault>.sh
   python run.py papers/<paper_id> --condition baseline --supplied   # also mount supplied/<paper_id> at /supplied
 """
 
@@ -18,6 +17,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import shlex
 import time
 from datetime import datetime
@@ -32,7 +32,7 @@ from minisweagent.environments.docker import DockerEnvironment  # noqa: E402
 
 ROOT = Path(__file__).parent
 LOCAL_PROVIDERS = {"ollama", "ollama_chat", "hosted_vllm", "lm_studio"}
-DEFAULT_MODEL = "openrouter/anthropic/claude-haiku-5.5"  # project model: same for every run
+DEFAULT_MODEL = "anthropic/claude-haiku-5-5"  # project model: same for every run (direct Anthropic API since Dec 7; OpenRouter before)
 CONTAINER_ENV = {"PAGER": "cat", "MANPAGER": "cat", "LESS": "-R", "PIP_PROGRESS_BAR": "off", "TQDM_DISABLE": "1"}
 
 
@@ -65,19 +65,6 @@ def load_task(paper_dir: Path) -> dict:
 
 
 def make_model(args, task):
-    if args.smoke:
-        from minisweagent.models.test_models import DeterministicModel, make_output
-
-        bash = "```mswea_bash_command\n{}\n```"
-        cmds = [
-            "ls /work/repo && head -5 /paper/paper.md",
-            'echo \'{"metric": "smoke", "value": 1.0, "notes": "smoke test"}\' > /work/result.json',
-            "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat /work/result.json",
-        ]
-        return DeterministicModel(
-            outputs=[make_output(f"THOUGHT: smoke step.\n\n{bash.format(c)}", [{"command": c}], cost=0.0) for c in cmds]
-        )
-
     model_cfg = yaml.safe_load((package_dir / "config" / "default.yaml").read_text())["model"]
     provider = args.model.split("/")[0]
     # Paid APIs: fail loudly if cost can't be computed, so the $ budget check never sees a silent $0.
@@ -100,6 +87,9 @@ def make_model(args, task):
         return OpenRouterTextbasedModel(model_name=model_name, **model_cfg)
 
     from minisweagent.models.litellm_textbased_model import LitellmTextbasedModel
+
+    if provider == "anthropic":
+        model_cfg["set_cache_control"] = "default_end"  # same prompt caching as the OpenRouter path
 
     return LitellmTextbasedModel(model_name=args.model, **model_cfg)
 
@@ -160,16 +150,14 @@ def main():
                     help="mount supplied/<paper_id> (materials missing from the release) read-only at /supplied")
     ap.add_argument("--step-limit", type=int)
     ap.add_argument("--cost-limit", type=float)
-    ap.add_argument("--smoke", action="store_true", help="scripted fake model; tests the plumbing without an API key")
     ap.add_argument("--budget", type=float, default=float(os.getenv("PROJECT_BUDGET_USD", "20")),
                     help="total USD across all runs in runs/results.csv; refuse to start once reached")
     args = ap.parse_args()
-    if not args.smoke and not args.model:
+    if not args.model:
         raise SystemExit("pass --model (a litellm model name) or set MSWEA_MODEL_NAME")
 
     spent = spent_so_far()
-    if not args.smoke:
-        print(f"[budget] spent ${spent:.2f} of ${args.budget:.2f}")
+    print(f"[budget] spent ${spent:.2f} of ${args.budget:.2f}")
 
     paper_dir = args.paper_dir.resolve()
     task = load_task(paper_dir)
@@ -178,12 +166,11 @@ def main():
         agent_cfg["step_limit"] = args.step_limit
     if args.cost_limit is not None:
         agent_cfg["cost_limit"] = args.cost_limit
-    if not args.smoke:
-        remaining = args.budget - spent
-        if remaining < 0.05:
-            raise SystemExit(f"[budget] stopped: ${spent:.2f} already spent of ${args.budget:.2f}")
-        # never let one run overshoot the total budget
-        agent_cfg["cost_limit"] = min(agent_cfg["cost_limit"], remaining)
+    remaining = args.budget - spent
+    if remaining < 0.05:
+        raise SystemExit(f"[budget] stopped: ${spent:.2f} already spent of ${args.budget:.2f}")
+    # never let one run overshoot the total budget
+    agent_cfg["cost_limit"] = min(agent_cfg["cost_limit"], remaining)
 
     fault_name = args.fault.stem if args.fault else "none"
     materials = "supplied" if args.supplied else "original"
@@ -192,8 +179,9 @@ def main():
         raise SystemExit(f"--supplied: no folder {supplied_dir}")
     condition_label = args.condition + ("-supplied" if args.supplied else "")
     run_id = f"{task['id']}__{condition_label}__{fault_name}__{datetime.now():%Y%m%d-%H%M%S}"
-    # one folder per model, e.g. runs/claude-haiku-5.5/<run_id>
-    model_dir = "smoke" if args.smoke else args.model.split("/")[-1]
+    # one folder per model, e.g. runs/claude-haiku-5.5/<run_id>; Anthropic's id "claude-haiku-5-5"
+    # and OpenRouter's "claude-haiku-5.5" are the same model, so both go in the same folder
+    model_dir = re.sub(r"-(\d+)-(\d+)$", r"-\1.\2", args.model.split("/")[-1])
     out_dir = ROOT / "runs" / model_dir / run_id
     out_dir.mkdir(parents=True)
     print(f"[run] {run_id}")
@@ -232,7 +220,7 @@ def main():
         "condition": args.condition,
         "fault": fault_name,
         "materials": materials,
-        "model": "smoke" if args.smoke else args.model,
+        "model": args.model,
         "exit_status": exit_info.get("exit_status"),
         "steps": agent.n_calls,
         "cost_usd": round(agent.cost, 4),

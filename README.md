@@ -19,7 +19,7 @@ model reproduced the same paper: if any run did, the cause was the agent.
 ## How it works
 - **Agent:** [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) v2.4.6, unmodified. It only has a terminal:
   each step, the model writes one shell command, sees the output, and decides the next one.
-- **Model:** Claude Haiku 5.5 via OpenRouter, the same for every run. Don't pass `--model`.
+- **Model:** Claude Haiku 5.5, the same for every run. Don't pass `--model`. Runs before Dec 7 went through OpenRouter (`openrouter/anthropic/claude-haiku-5.5`); OpenRouter then restricted the account, so later runs use the Anthropic API directly (`anthropic/claude-haiku-5-5`). Same model, same folder.
 - **`run.py`:** starts the container, clones the paper's code at a fixed commit, runs the agent, scores the number
   it reports, and logs everything to `runs/`.
 
@@ -29,13 +29,9 @@ model reproduced the same paper: if any run did, the cause was the agent.
    ```
    uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python mini-swe-agent==2.4.6
    ```
-3. Store the OpenRouter key (it prompts for it; never commit it):
+3. Store the Anthropic key (it prompts for it; never commit it):
    ```
-   .venv/bin/mini-extra config set OPENROUTER_API_KEY
-   ```
-4. Test the setup (free, no API calls):
-   ```
-   .venv/bin/python run.py papers/_smoke --condition baseline --smoke
+   .venv/bin/mini-extra config set ANTHROPIC_API_KEY
    ```
 
 ## Running
@@ -61,7 +57,6 @@ A run that hits a limit is checked by hand, not counted as a failure.
 |---|---|
 | `papers/<id>/task.yaml` | Repo, commit, Docker image, target number and tolerance |
 | `papers/<id>/paper.md` | The paper's full text, which the agent can read |
-| `papers/_dropped/` | Papers removed from the set |
 | `configs/baseline.yaml`, `configs/repair.yaml` | Instructions for the agent; identical except the diagnosis part |
 | `faults/` | Scripts that plant a bug in the cloned code |
 | `runs/<model>/<run_id>/` | One folder per run, grouped by model (e.g. `runs/claude-haiku-5.5/`): full agent log, result, score, the agent's code changes |
