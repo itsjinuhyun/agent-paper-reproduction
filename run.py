@@ -175,9 +175,9 @@ def main():
     # never let one run overshoot the total budget
     agent_cfg["cost_limit"] = min(agent_cfg["cost_limit"], remaining)
 
-    fault_name = "none"  # fault injection was dropped; kept so run_id and results.csv keep their format
     condition_label = args.condition + ("-tip" if tip else "")
-    run_id = f"{task['id']}__{condition_label}__{fault_name}__{datetime.now():%Y%m%d-%H%M%S}"
+    # "__none__" is a leftover of the dropped fault injection; kept so new run ids match old ones
+    run_id = f"{task['id']}__{condition_label}__none__{datetime.now():%Y%m%d-%H%M%S}"
     # one folder per model, e.g. runs/claude-haiku-5.5/<run_id>; Anthropic's id "claude-haiku-5-5"
     # and OpenRouter's "claude-haiku-5.5" are the same model, so both go in the same folder
     model_dir = re.sub(r"-(\d+)-(\d+)$", r"-\1.\2", args.model.split("/")[-1])
@@ -213,7 +213,6 @@ def main():
         "run_id": run_id,
         "paper": task["id"],
         "condition": condition_label,
-        "fault": fault_name,
         "model": args.model,
         "exit_status": exit_info.get("exit_status"),
         "steps": agent.n_calls,
