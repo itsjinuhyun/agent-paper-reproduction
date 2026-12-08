@@ -72,7 +72,6 @@ A run that hits a limit is checked by hand, not counted as a failure.
 | `papers/<id>/task.yaml` | Repo, commit, Docker image, target number and tolerance |
 | `papers/<id>/paper.md` | The paper's full text, which the agent can read |
 | `configs/baseline.yaml`, `configs/repair.yaml` | Instructions for the agent; identical except the diagnosis part |
-| `faults/` | Unused: fault injection was dropped (`run.py --fault` still works) |
 | `runs/<model>/<run_id>/` | One folder per run, grouped by model (e.g. `runs/claude-haiku-5.5/`): full agent log, result, score, the agent's code changes |
 | `runs/results.csv` | One row per run, all models (see the `model` column) |
 | `runs/labels.csv` | Hand label (agent / paper / setup), subtype and evidence for each failed run; joins on `run_id`. Subtypes: agent `gave_up`, `one_reading`, `wrong_choice`, `wrong_method`, `fabricated`; paper `missing_data`, `underspecified`; setup `dead_link`, `broken_dependency`, `api_block`. A contributing cause goes in the evidence |

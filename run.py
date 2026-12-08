@@ -3,13 +3,12 @@
 Each run:
   1. starts a fresh Docker container (the paper's folder is mounted read-only at /paper)
   2. clones the repo to /work/repo (optionally at a fixed commit)
-  3. optionally applies an injected fault (a shell script run inside /work/repo)
-  4. runs mini-swe-agent with the condition's prompt
-  5. reads /work/result.json, scores it against the target, and logs everything under runs/
+  3. runs mini-swe-agent with the condition's prompt
+  4. reads /work/result.json, scores it against the target, and logs everything under runs/
 
 Examples:
   python run.py papers/<paper_id> --condition baseline
-  python run.py papers/<paper_id> --condition repair --fault faults/<fault>.sh
+  python run.py papers/<paper_id> --condition repair
   python run.py papers/<paper_id> --condition baseline --tip tips/<paper_id>.md   # Phase 3: add a 'Previous attempt' block
 """
 
@@ -94,8 +93,8 @@ def make_model(args, task):
     return LitellmTextbasedModel(model_name=args.model, **model_cfg)
 
 
-def setup_container(env: DockerEnvironment, task: dict, fault: Path | None) -> list[dict]:
-    """Clone the repo (and inject a fault). Returns the setup log. Not shown to the agent."""
+def setup_container(env: DockerEnvironment, task: dict) -> list[dict]:
+    """Clone the repo. Returns the setup log. Not shown to the agent."""
     log = []
     clone = (
         "(command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq git >/dev/null)) && "
@@ -104,10 +103,7 @@ def setup_container(env: DockerEnvironment, task: dict, fault: Path | None) -> l
     if task.get("commit"):
         clone += f" && cd /work/repo && git checkout --quiet {task['commit']}"
     steps = [("clone", clone)]
-    if fault:
-        steps.append(("fault", f"cd /work/repo && bash -s <<'FAULT_EOF'\n{fault.read_text()}\nFAULT_EOF"))
-    # Same for every run, fault or not: fold the working tree into HEAD and drop the remote and reflog,
-    # so an injected fault can't be read off `git diff`, `git log` or `git diff origin/...`.
+    # Fold the working tree into HEAD and drop the remote and reflog.
     # Afterwards `git diff` shows only the agent's own changes.
     steps.append((
         "snapshot",
@@ -145,7 +141,6 @@ def main():
     ap.add_argument("paper_dir", type=Path)
     ap.add_argument("--condition", choices=["baseline", "repair"], required=True)
     ap.add_argument("--model", default=os.getenv("MSWEA_MODEL_NAME", DEFAULT_MODEL))
-    ap.add_argument("--fault", type=Path, help="shell script run inside /work/repo after cloning")
     ap.add_argument("--tip", type=Path,
                     help="Phase 3: text file whose contents go in a '## Previous attempt' block before '## What to do'")
     ap.add_argument("--step-limit", type=int)
@@ -180,7 +175,7 @@ def main():
     # never let one run overshoot the total budget
     agent_cfg["cost_limit"] = min(agent_cfg["cost_limit"], remaining)
 
-    fault_name = args.fault.stem if args.fault else "none"
+    fault_name = "none"  # fault injection was dropped; kept so run_id and results.csv keep their format
     condition_label = args.condition + ("-tip" if tip else "")
     run_id = f"{task['id']}__{condition_label}__{fault_name}__{datetime.now():%Y%m%d-%H%M%S}"
     # one folder per model, e.g. runs/claude-haiku-5.5/<run_id>; Anthropic's id "claude-haiku-5-5"
@@ -200,7 +195,7 @@ def main():
     )
     started = time.time()
     try:
-        setup_log = setup_container(env, task, args.fault)
+        setup_log = setup_container(env, task)
         agent = DefaultAgent(make_model(args, task), env, output_path=out_dir / "trajectory.json", **agent_cfg)
         target = task["target"]
         exit_info = agent.run(task=target, target=target, tolerance=task["tolerance"], tip=tip)
