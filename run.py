@@ -11,6 +11,7 @@ Examples:
   python run.py papers/<paper_id> --condition baseline
   python run.py papers/<paper_id> --condition repair --fault faults/<fault>.sh
   python run.py papers/<paper_id> --condition baseline --supplied   # also mount supplied/<paper_id> at /supplied
+  python run.py papers/<paper_id> --condition baseline --tip tips/<paper_id>.md   # Phase 3: add a 'Previous attempt' block
 """
 
 import argparse
@@ -148,6 +149,8 @@ def main():
     ap.add_argument("--fault", type=Path, help="shell script run inside /work/repo after cloning")
     ap.add_argument("--supplied", action="store_true",
                     help="mount supplied/<paper_id> (materials missing from the release) read-only at /supplied")
+    ap.add_argument("--tip", type=Path,
+                    help="Phase 3: text file whose contents go in a '## Previous attempt' block before '## What to do'")
     ap.add_argument("--step-limit", type=int)
     ap.add_argument("--cost-limit", type=float)
     ap.add_argument("--budget", type=float, default=float(os.getenv("PROJECT_BUDGET_USD", "20")),
@@ -162,6 +165,14 @@ def main():
     paper_dir = args.paper_dir.resolve()
     task = load_task(paper_dir)
     agent_cfg = yaml.safe_load((ROOT / "configs" / f"{args.condition}.yaml").read_text())["agent"]
+    tip = args.tip.read_text().strip() if args.tip else ""
+    if tip:
+        # Same block as configs/round3.yaml on Jarad's branch; the tip is passed as a template variable
+        anchor = "## What to do"
+        if agent_cfg["instance_template"].count(anchor) != 1:
+            raise SystemExit(f"--tip: expected one '{anchor}' in configs/{args.condition}.yaml")
+        agent_cfg["instance_template"] = agent_cfg["instance_template"].replace(
+            anchor, "## Previous attempt\n{{tip}}\n\nUse this information to guide your attempt to compute the target metric.\n\n" + anchor)
     if args.step_limit is not None:
         agent_cfg["step_limit"] = args.step_limit
     if args.cost_limit is not None:
@@ -177,7 +188,7 @@ def main():
     supplied_dir = ROOT / "supplied" / task["id"]
     if args.supplied and not supplied_dir.is_dir():
         raise SystemExit(f"--supplied: no folder {supplied_dir}")
-    condition_label = args.condition + ("-supplied" if args.supplied else "")
+    condition_label = args.condition + ("-supplied" if args.supplied else "") + ("-tip" if tip else "")
     run_id = f"{task['id']}__{condition_label}__{fault_name}__{datetime.now():%Y%m%d-%H%M%S}"
     # one folder per model, e.g. runs/claude-haiku-5.5/<run_id>; Anthropic's id "claude-haiku-5-5"
     # and OpenRouter's "claude-haiku-5.5" are the same model, so both go in the same folder
@@ -203,7 +214,7 @@ def main():
         if args.supplied:
             target += (" Materials missing from the original release are provided read-only at /supplied;"
                        " /supplied/SOURCE.md says what they are.")
-        exit_info = agent.run(task=target, target=target, tolerance=task["tolerance"])
+        exit_info = agent.run(task=target, target=target, tolerance=task["tolerance"], tip=tip)
 
         raw = env.execute({"command": "cat /work/result.json"})["output"]
         try:
@@ -233,6 +244,8 @@ def main():
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     (out_dir / "result.json").write_text(json.dumps(result, indent=2) if result else raw)
     (out_dir / "setup_log.json").write_text(json.dumps(setup_log, indent=2))
+    if tip:
+        (out_dir / "tip.md").write_text(tip + "\n")
     (out_dir / "agent_diff.patch").write_text(diff)
 
     results_csv = ROOT / "runs" / "results.csv"

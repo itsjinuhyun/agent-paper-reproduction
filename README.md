@@ -10,7 +10,8 @@ within 1% of the target.
 1. **Baseline:** the agent tries with no hints.
 2. **Repair:** only for failed papers. Same prompt, plus a required diagnosis before each fix. Each failed paper also
    gets a second plain baseline run, to tell a real improvement from luck.
-3. **Injected faults:** a crash or a silent bug is planted in papers that reproduced. Does the agent find it?
+3. **Tip:** only for papers still failing after Phase 2. Baseline prompt plus a hand-written `## Previous attempt`
+   block (what the last attempt did, the likely cause, a next step), passed with `--tip tips/<paper_id>.md`.
 
 Every failure is labeled by hand: **agent** (it made a mistake), **paper** (missing or wrong information), or
 **setup** (dead links, broken dependencies, provider blocks). Labels go in `runs/labels.csv`. Before calling a failure setup or paper, check whether another
@@ -38,7 +39,6 @@ model reproduced the same paper: if any run did, the cause was the agent.
 ```
 .venv/bin/python run.py papers/<paper_id> --condition baseline
 .venv/bin/python run.py papers/<paper_id> --condition repair
-.venv/bin/python run.py papers/<paper_id> --condition repair --fault faults/<fault>.sh
 ```
 Add `--supplied` to also mount `supplied/<paper_id>/` read-only at `/supplied` and tell the agent about it. Use it
 only for papers whose materials are missing from the release (see `supplied/README.md`). These runs are logged with
@@ -58,10 +58,10 @@ A run that hits a limit is checked by hand, not counted as a failure.
 | `papers/<id>/task.yaml` | Repo, commit, Docker image, target number and tolerance |
 | `papers/<id>/paper.md` | The paper's full text, which the agent can read |
 | `configs/baseline.yaml`, `configs/repair.yaml` | Instructions for the agent; identical except the diagnosis part |
-| `faults/` | Scripts that plant a bug in the cloned code |
+| `faults/` | Unused: fault injection was dropped (`run.py --fault` still works) |
 | `runs/<model>/<run_id>/` | One folder per run, grouped by model (e.g. `runs/claude-haiku-5.5/`): full agent log, result, score, the agent's code changes |
 | `runs/results.csv` | One row per run, all models (see the `model` column) |
-| `runs/labels.csv` | Hand label (agent / paper / setup) and evidence for each failed run; joins on `run_id` |
+| `runs/labels.csv` | Hand label (agent / paper / setup), subtype and evidence for each failed run; joins on `run_id`. Subtypes: agent `gave_up`, `one_reading`, `wrong_choice`, `wrong_method`, `fabricated`; paper `missing_data`, `underspecified`; setup `dead_link`, `broken_dependency`, `api_block`. A contributing cause goes in the evidence |
 | `supplied/<id>/` | Materials missing from a paper's release, found by us (kept out of `/paper` on purpose) |
 | `sources/` | Original PDFs (not shown to the agent) |
 
