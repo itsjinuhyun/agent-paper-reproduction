@@ -10,7 +10,6 @@ Each run:
 Examples:
   python run.py papers/<paper_id> --condition baseline
   python run.py papers/<paper_id> --condition repair --fault faults/<fault>.sh
-  python run.py papers/<paper_id> --condition baseline --supplied   # also mount supplied/<paper_id> at /supplied
   python run.py papers/<paper_id> --condition baseline --tip tips/<paper_id>.md   # Phase 3: add a 'Previous attempt' block
 """
 
@@ -147,8 +146,6 @@ def main():
     ap.add_argument("--condition", choices=["baseline", "repair"], required=True)
     ap.add_argument("--model", default=os.getenv("MSWEA_MODEL_NAME", DEFAULT_MODEL))
     ap.add_argument("--fault", type=Path, help="shell script run inside /work/repo after cloning")
-    ap.add_argument("--supplied", action="store_true",
-                    help="mount supplied/<paper_id> (materials missing from the release) read-only at /supplied")
     ap.add_argument("--tip", type=Path,
                     help="Phase 3: text file whose contents go in a '## Previous attempt' block before '## What to do'")
     ap.add_argument("--step-limit", type=int)
@@ -184,11 +181,7 @@ def main():
     agent_cfg["cost_limit"] = min(agent_cfg["cost_limit"], remaining)
 
     fault_name = args.fault.stem if args.fault else "none"
-    materials = "supplied" if args.supplied else "original"
-    supplied_dir = ROOT / "supplied" / task["id"]
-    if args.supplied and not supplied_dir.is_dir():
-        raise SystemExit(f"--supplied: no folder {supplied_dir}")
-    condition_label = args.condition + ("-supplied" if args.supplied else "") + ("-tip" if tip else "")
+    condition_label = args.condition + ("-tip" if tip else "")
     run_id = f"{task['id']}__{condition_label}__{fault_name}__{datetime.now():%Y%m%d-%H%M%S}"
     # one folder per model, e.g. runs/claude-haiku-5.5/<run_id>; Anthropic's id "claude-haiku-5-5"
     # and OpenRouter's "claude-haiku-5.5" are the same model, so both go in the same folder
@@ -203,17 +196,13 @@ def main():
         env=CONTAINER_ENV,
         timeout=task.get("command_timeout", 900),
         pull_timeout=900,
-        run_args=["--rm", "-v", f"{paper_dir}:/paper:ro"]
-        + (["-v", f"{supplied_dir}:/supplied:ro"] if args.supplied else []),
+        run_args=["--rm", "-v", f"{paper_dir}:/paper:ro"],
     )
     started = time.time()
     try:
         setup_log = setup_container(env, task, args.fault)
         agent = DefaultAgent(make_model(args, task), env, output_path=out_dir / "trajectory.json", **agent_cfg)
         target = task["target"]
-        if args.supplied:
-            target += (" Materials missing from the original release are provided read-only at /supplied;"
-                       " /supplied/SOURCE.md says what they are.")
         exit_info = agent.run(task=target, target=target, tolerance=task["tolerance"], tip=tip)
 
         raw = env.execute({"command": "cat /work/result.json"})["output"]
@@ -228,9 +217,8 @@ def main():
     summary = {
         "run_id": run_id,
         "paper": task["id"],
-        "condition": args.condition,
+        "condition": condition_label,
         "fault": fault_name,
-        "materials": materials,
         "model": args.model,
         "exit_status": exit_info.get("exit_status"),
         "steps": agent.n_calls,

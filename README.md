@@ -17,6 +17,22 @@ Every failure is labeled by hand: **agent** (it made a mistake), **paper** (miss
 **setup** (dead links, broken dependencies, provider blocks). Labels go in `runs/labels.csv`. Before calling a failure setup or paper, check whether another
 model reproduced the same paper: if any run did, the cause was the agent.
 
+## Results (Claude Haiku 5.5, Dec 6-7)
+| Phase | Papers | Reproduced |
+|---|---|---|
+| 1. Baseline | all 14 | 7 (pysbd, xu-sari, carb, esc, chrf, errant, bm25s) |
+| 2. Repair | 7 failed | 4 (checklist, vader, summeval, cleme) |
+| 2. Plain rerun (control) | 7 failed | 1 (summeval) |
+| 3. Tip | 3 still failing | 1 (langid) |
+
+12 of 14 papers were reproduced at least once. Never reproduced: multipartite (best 25.62 vs 25.9, tolerance 0.259)
+and neuspell-sclstm (81.92 or 83.00 vs 81.1, depending on which of the repo's scoring paths is used).
+Phase 1 failure labels: 5 agent, 2 paper. All 18 labels are in `runs/labels.csv`.
+
+Haiku runs that were blocked by the safety filter (8) or crashed on an API error (2) were rerun once; their folders are
+kept (`_invalid_` prefix for crashes). Earlier runs with an older prompt (no tolerance line) were removed; they are in
+git history before commit 42f261f.
+
 ## How it works
 - **Agent:** [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) v2.4.6, unmodified. It only has a terminal:
   each step, the model writes one shell command, sees the output, and decides the next one.
@@ -39,10 +55,8 @@ model reproduced the same paper: if any run did, the cause was the agent.
 ```
 .venv/bin/python run.py papers/<paper_id> --condition baseline
 .venv/bin/python run.py papers/<paper_id> --condition repair
+.venv/bin/python run.py papers/<paper_id> --condition baseline --tip tips/<paper_id>.md
 ```
-Add `--supplied` to also mount `supplied/<paper_id>/` read-only at `/supplied` and tell the agent about it. Use it
-only for papers whose materials are missing from the release (see `supplied/README.md`). These runs are logged with
-`materials` = `supplied` in `results.csv` and `-supplied` in the run id; all other runs are `original`.
 Each run takes 1 to 10 minutes and costs about $0.01. Pull before running and push your `runs/` afterwards, so nobody
 repeats a run.
 
@@ -62,7 +76,7 @@ A run that hits a limit is checked by hand, not counted as a failure.
 | `runs/<model>/<run_id>/` | One folder per run, grouped by model (e.g. `runs/claude-haiku-5.5/`): full agent log, result, score, the agent's code changes |
 | `runs/results.csv` | One row per run, all models (see the `model` column) |
 | `runs/labels.csv` | Hand label (agent / paper / setup), subtype and evidence for each failed run; joins on `run_id`. Subtypes: agent `gave_up`, `one_reading`, `wrong_choice`, `wrong_method`, `fabricated`; paper `missing_data`, `underspecified`; setup `dead_link`, `broken_dependency`, `api_block`. A contributing cause goes in the evidence |
-| `supplied/<id>/` | Materials missing from a paper's release, found by us (kept out of `/paper` on purpose) |
+| `tips/<id>.md` | Phase 3 tips, one per paper still failing after Phase 2 |
 | `sources/` | Original PDFs (not shown to the agent) |
 
 ## Rules for adding a paper
