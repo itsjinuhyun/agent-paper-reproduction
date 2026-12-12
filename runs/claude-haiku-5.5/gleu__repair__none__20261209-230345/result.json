@@ -1,0 +1,35 @@
+{
+  "metric": "Pearson r between GLEU (lambda=0) and TrueSkill human ranking (12 CoNLL-14 systems, excluding reference)",
+  "value": 0.4594,
+  "notes": "Ran the repo's Python 2 GLEU (-n 4 -l 0.0) with CoNLL-14 official outputs and references rebuilt from the M2 files (2014.0 and 2014.1), then ran wmt-trueskill infer_TS.py (-n 2 -d 0 -s 2) on all_judgments.csv and correlated the 12 system means with GLEU. The result is 0.459, not the target 0.542; across 5 TrueSkill runs r ranged 0.449-0.499 because infer_TS.py samples judgments without a fixed seed, and -n 3/4/5 cannot run on pairwise-only data.",
+  "diagnoses": [
+    {
+      "failure_type": "dependency",
+      "cause": "CoNLL-14 system outputs, source and references are not in /work/repo; they were fetched from the NUS site (official_submissions.tar.gz, conll14st-test-data.tar.gz) and the references were rebuilt from the M2 files.",
+      "evidence": "Repo contains only all_judgments.csv and GLEU scripts; the reference sentence in paper Table 2 matched rebuilt ref0 line 756.",
+      "fix": "Downloaded archives and wrote make_refs.py to apply M2 edits per annotator.",
+      "fixed": true
+    },
+    {
+      "failure_type": "tokenization",
+      "cause": "The GLEU script is Python 2 and needs source/ref/hyp files whitespace-tokenized, one sentence per line.",
+      "evidence": "compute_gleu uses print statements and xrange; running with python2 succeeded with 1312 lines per file.",
+      "fix": "Ran compute_gleu with python2 on tokenized files.",
+      "fixed": true
+    },
+    {
+      "failure_type": "evaluation",
+      "cause": "The human ranking is produced by an unseeded random-sampling TrueSkill procedure, so the correlation varies across runs and does not reach the paper's value.",
+      "evidence": "r for identical settings: 0.4594, 0.4988, 0.4486, 0.4584, 0.4868; target 0.542.",
+      "fix": "None found; reported the README-configured run without tuning.",
+      "fixed": false
+    },
+    {
+      "failure_type": "data",
+      "cause": "The -n 3/4/5 TrueSkill free-for-all settings crash because the judgments are pairwise rows, so no larger matches can be sampled.",
+      "evidence": "IndexError at random.choice(comparison_d[systems_compared]) in infer_TS.py line 171.",
+      "fix": "Kept -n 2 as in the README.",
+      "fixed": false
+    }
+  ]
+}

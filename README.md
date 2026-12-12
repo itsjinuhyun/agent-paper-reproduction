@@ -14,7 +14,7 @@ within 1% of the target.
    block (what the last attempt did, the likely cause, a next step), passed with `--tip tips/<paper_id>.md`.
 
 Every failure is labeled by hand: **agent** (it made a mistake), **paper** (missing or wrong information), or
-**setup** (dead links, broken dependencies, provider blocks). Labels go in `runs/labels.csv`. Before calling a failure setup or paper, check whether another
+**setup** (dead links, broken dependencies). Labels go in `runs/labels.csv`. Before calling a failure setup or paper, check whether another
 model reproduced the same paper: if any run did, the cause was the agent.
 
 ## Results (Claude Haiku 5.5, Dec 6-7)
@@ -29,9 +29,10 @@ model reproduced the same paper: if any run did, the cause was the agent.
 and neuspell-sclstm (81.92 or 83.00 vs 81.1, depending on which of the repo's scoring paths is used).
 Phase 1 failure labels: 5 agent, 2 paper. All 18 labels are in `runs/labels.csv`.
 
-Haiku runs that were blocked by the safety filter (8) or crashed on an API error (2) were rerun once; their folders are
-kept (`_invalid_` prefix for crashes). Earlier runs with an older prompt (no tolerance line) were removed; they are in
-git history before commit 42f261f.
+`runs/` holds only the runs the paper uses: 31 for the 14-paper cohort, the 9 control runs for the 15-paper cohort,
+and 28 for the 11-paper cohort. Runs that the provider blocked or that crashed on an API error were rerun once and
+their folders removed, as were the Sonnet 5.5 pilot runs and runs with an older prompt (no tolerance line); all of
+these are in git history.
 
 ## How it works
 - **Agent:** [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) v2.4.6, unmodified. It only has a terminal:
@@ -61,7 +62,8 @@ Each run takes 1 to 10 minutes and costs about $0.01. Pull before running and pu
 repeats a run.
 
 **Blocked runs:** Anthropic's safety filter sometimes refuses by mistake (the run ends with `RepeatedFormatError`
-and `refusal` in its log). Rerun it once. If it is blocked again, label it a setup failure.
+and `refusal` in its log). Rerun it once with the same prompt, and leave the blocked run out of all counts, costs and
+tables.
 
 **Limits per run:** 50 steps, $1, 1 hour, and 15 minutes per command (the command is stopped and the agent goes on).
 A run that hits a limit is checked by hand, not counted as a failure.
