@@ -1,0 +1,49 @@
+{
+  "metric": "word correction rate on JFLEG (SC-LSTM, PROB+WORD checkpoint), percent",
+  "value": 81.92,
+  "notes": "Ran the released scrnn-probwordnoise checkpoint through the repo's model_inference on test.jfleg/test.jfleg.noise (CPU). Result 81.92% is about 0.82 points above the paper's 81.1, marginally outside the 0.811 tolerance; the remaining gap was not resolved.",
+  "diagnoses": [
+    {
+      "failure_type": "dependency",
+      "cause": "requirements.txt pins old versions (torch 1.4, spacy 2.2.4, numpy 1.18) that do not install on Python 3.9 here",
+      "evidence": "pip build failure; thinc<8.4 not found; ModuleNotFoundError torch",
+      "fix": "installed torch CPU and spacy 3.7.5 wheels and other needed packages individually",
+      "fixed": true
+    },
+    {
+      "failure_type": "dependency",
+      "cause": "transformers imported at module level in helpers.py but not installed",
+      "evidence": "ModuleNotFoundError: No module named 'transformers'",
+      "fix": "pip install transformers<4.47",
+      "fixed": true
+    },
+    {
+      "failure_type": "dependency",
+      "cause": "en_core_web_sm spaCy model required by commons.py not installed",
+      "evidence": "OSError: [E050] Can't find model 'en_core_web_sm'",
+      "fix": "python -m spacy download en_core_web_sm",
+      "fixed": true
+    },
+    {
+      "failure_type": "dependency",
+      "cause": "neuspell corrector_sclstm imports ELMo/BERT correctors which need allennlp",
+      "evidence": "ModuleNotFoundError: No module named 'allennlp'",
+      "fix": "driver imports scripts/seq_modeling/sclstm.py functions directly, mirroring CorrectorSCLstm.from_pretrained",
+      "fixed": true
+    },
+    {
+      "failure_type": "dependency",
+      "cause": "torch 2.8 defaults torch.load to weights_only=True, which rejects numpy scalar in the 2020 checkpoint",
+      "evidence": "UnpicklingError: Unsupported global numpy.core.multiarray.scalar",
+      "fix": "driver sets weights_only=False for torch.load on the trusted checkpoint",
+      "fixed": true
+    },
+    {
+      "failure_type": "evaluation",
+      "cause": "driver used model_predictions, which restores UNK tokens from the clean sentences, unlike the repo evaluation path model_inference which uses the corrupt input; casing also differed",
+      "evidence": "model_predictions passes batch_clean_sentences to untokenize_without_unks; model_inference passes batch_corrupt_sentences and lowercases before get_metrics; model_predictions gave 0.8300 and 0.8378 vs model_inference 0.8192",
+      "fix": "evaluate with the repo's model_inference (topk=1, batch 8)",
+      "fixed": true
+    }
+  ]
+}
