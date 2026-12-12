@@ -1,0 +1,35 @@
+{
+  "metric": "acc*eq (tie-calibrated pairwise accuracy, KendallWithTiesOpt acc23, group-by-item) COMET-22 WMT22 en-de MQM",
+  "value": 0.5975230852797356,
+  "notes": "Ran mt_metrics_eval stats.Correlation.KendallWithTiesOpt(average_by='item', variant='acc23', sample_rate=1.0) on wmt22 en-de segment-level mqm vs COMET-22-refA, excluding the refA reference entry. The value does not match the paper's Table 13 target of about 0.515; the un-calibrated item-grouped tau_b (0.294 vs paper 0.357) and acc23 (0.351 vs paper 0.472) also disagree, so the root cause in the input data or grouping remains unresolved.",
+  "diagnoses": [
+    {
+      "failure_type": "dependency",
+      "cause": "apache_beam was not installed, so importing mt_metrics_eval.data failed",
+      "evidence": "ModuleNotFoundError: No module named 'apache_beam' at data.py line 26",
+      "fix": "pip install apache-beam",
+      "fixed": true
+    },
+    {
+      "failure_type": "evaluation",
+      "cause": "KendallWithTiesOpt defaults to sample_rate=0.1 and the previous attempt used the default, whereas the repo's WMT22 task uses sample_rate=1.0",
+      "evidence": "stats.KendallWithTiesOpt signature sample_rate=0.1; tasks.py line 822 uses corr_fcn_args={'sample_rate': 1.0}; previous attempt gave 0.60189",
+      "fix": "Call with sample_rate=1.0 (full pair enumeration)",
+      "fixed": true
+    },
+    {
+      "failure_type": "data",
+      "cause": "Wrong score keys: human MQM is 'mqm' and the metric is 'COMET-22-refA', and the human dict includes a 'refA' reference entry that must be excluded",
+      "evidence": "Scores('seg','MQM') returned None; key-set assertion failed with {'refA'} as the only difference",
+      "fix": "Use 'mqm' and 'COMET-22-refA' and restrict to evs.sys_names",
+      "fixed": true
+    },
+    {
+      "failure_type": "other",
+      "cause": "Unresolved: computed acc*eq 0.5975 vs paper 0.515; un-calibrated item tau_b 0.294 vs paper 0.357, acc23 eps=0 0.351 vs paper 0.472",
+      "evidence": "Output of KendallVariants and KendallWithTiesOpt on the same vectors; paper Table 13 column values parsed from /paper/paper.md",
+      "fix": "Not fixed; the source of the mismatch was not identified",
+      "fixed": false
+    }
+  ]
+}
