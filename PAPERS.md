@@ -1,6 +1,6 @@
-# Papers, prompts and screening
+# Papers and prompts
 
-Details for the paper's Method section: every paper we ran, the exact prompts, and the candidates we rejected.
+Details for the paper's Method section: every paper we ran and the exact prompts.
 
 ## Prompts
 
@@ -59,8 +59,7 @@ task definition is in `papers/<paper_id>/task.yaml`.
 The WMT papers' data download failed inside the container (HTTP 403), so their runs mount the evaluation data
 read-only at `/root/.mt-metrics-eval` (run ids ending `__wmt-inputs-provided`; for the WMT24++ rerun,
 `run.py --mount <data>:/root/.mt-metrics-eval`, with the data from `https://data.statmt.org/wmt26/mt-metrics-eval-v2.tgz`). Except for the controls, this cohort used an
-earlier copy of the prompt without the rule line "The result counts as reproduced only if…"; the tolerance is still
-stated in the diagnosis instructions. The repair and tip runs use
+earlier copy of the prompt without the rule line "The result counts as reproduced only if…". The repair and tip runs use
 `configs/repair.yaml` plus a `## Previous attempt` paragraph: for repair, a
 one-line summary of how round 1 failed; for the tip, guidance derived from the repair run's trace. Each run's text is
 in its `previous_failure.txt` or `tip.md`. Run ids by round (the round-3 folders are also named `repair`):
@@ -96,21 +95,3 @@ the same prompt and hint. WMT24++'s original repair and control runs are no long
 | EASSE | Simplification metric | SARI, TurkCorpus | `7f2a962` | 3.8 | 37.27 | 0.3727 |
 | I-measure | GEC metric | I %, CoNLL-14 (CUUI) | `fc79fdf` | 2.7 | −2.18 | 0.0218 |
 | MoverScore | MT metric | \|r\|, WMT17 cs-en | `2f3d3cc` | 3.8 | 0.670 | 0.0067 |
-
-## Rejected candidates
-
-### 11-paper cohort
-
-These six papers were considered for this cohort but rejected during screening, before any runs in it; they are not
-among the 40.
-
-- **VecMap:** the data host returns 404 and the mirror 403.
-- **SimAlign:** its evaluation script was added after publication, and the gold alignments require accepting a license.
-- **BERTScore:** no reproduction scripts at publication time.
-- **JFLEG:** the system outputs are not published.
-- **SIF:** the STS datasets are not in the repository.
-- **Davidson et al. (hate speech):** no results table, and the reported scores appear to come from the training data.
-
-### 14- and 15-paper cohorts
-
-TODO (Jinu, Jarad): dropped papers and reasons.

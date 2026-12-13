@@ -2,32 +2,35 @@
 
 **Question:** can an AI coding agent reproduce a published NLP result on its own, and when it fails, why?
 
-Each paper comes with its public code and one target number from its main results table. An agent gets the code and
+Each paper comes with its public code and one reported target number. An agent gets the code and
 the paper's text in a fresh Docker container and tries to produce that number. It counts as reproduced if it lands
 within 1% of the target.
 
 **Phases**
 1. **Baseline:** the agent tries with no hints.
-2. **Repair:** only for failed papers. Same prompt, plus a required diagnosis before each fix. Each failed paper also
-   gets a second plain baseline run, to tell a real improvement from luck.
-3. **Tip:** only for papers still failing after Phase 2. Baseline prompt plus a hand-written `## Previous attempt`
-   block (what the last attempt did, the likely cause, a next step), passed with `--tip tips/<paper_id>.md`.
+2. **Repair:** only for failed papers. Same prompt, plus a required diagnosis before each fix (in the 15-paper
+   cohort, also a one-line note on how round 1 failed). Each failed paper also gets a second plain baseline run
+   (the control), to tell a real improvement from luck.
+3. **Tip:** only for papers still failing after Phase 2. A hand-written `## Previous attempt` block (what the last
+   attempt did, the likely cause, a next step), passed with `--tip <file>`.
+
+A paper leaves once it is reproduced.
 
 Every failure is labeled by hand: **agent** (it made a mistake), **paper** (missing or wrong information), or
-**setup** (dead links, broken dependencies). Labels go in `runs/labels.csv`. Before calling a failure setup or paper, check whether another
-model reproduced the same paper: if any run did, the cause was the agent.
+**setup** (dead links, broken dependencies). Labels are in `runs/labels.csv`. If any run reproduced the paper, its failures are labelled agent.
 
-## Results (Claude Haiku 5.5, Dec 6-7)
-| Phase | Papers | Reproduced |
+## Results (Claude Haiku 5.5, 40 papers in three cohorts: 14, 15 and 11)
+| Round | Runs | Papers reproduced |
 |---|---|---|
-| 1. Baseline | all 14 | 7 (pysbd, xu-sari, carb, esc, chrf, errant, bm25s) |
-| 2. Repair | 7 failed | 4 (checklist, vader, summeval, cleme) |
-| 2. Plain rerun (control) | 7 failed | 1 (summeval) |
-| 3. Tip | 3 still failing | 1 (langid) |
+| 1. Baseline | 40 | 19 |
+| 2. Repair | 21 | 7 (cumulative 26) |
+| 2. Control (plain rerun) | 21 | 2 |
+| 3. Tip | 14 | 3 counted (cumulative 29) |
 
-12 of 14 papers were reproduced at least once. Never reproduced: multipartite (best 25.62 vs 25.9, tolerance 0.259)
-and neuspell-sclstm (81.92 or 83.00 vs 81.1, depending on which of the repo's scoring paths is used).
-Phase 1 failure labels: 5 agent, 2 paper. All 18 labels are in `runs/labels.csv`.
+29 of 40 papers were reproduced at least once, for $0.98 in total over 96 runs. Repair passed 5 papers that the
+plain control did not. EASSE's tip run matched the number but is not counted, because the agent picked the scoring
+variant that matched. Round-1 failure labels: 10 agent, 10 paper, 1 setup; all failure labels are in
+`runs/labels.csv`. Per-paper values are in `runs/results.csv` and the paper (Table 2).
 
 `runs/` holds only the runs the paper uses: 31 for the 14-paper cohort, 37 for the 15-paper cohort, and 28 for the
 11-paper cohort (96 in all). Runs that the provider blocked or that crashed on an API error were rerun once and
@@ -66,7 +69,7 @@ and `refusal` in its log). Rerun it once with the same prompt, and leave the blo
 tables.
 
 **Limits per run:** 50 steps, $1, 1 hour, and 15 minutes per command (the command is stopped and the agent goes on).
-A run that hits a limit is checked by hand, not counted as a failure.
+A run that hits a limit without a result counts as a failure.
 
 ## Layout
 | Path | What |
@@ -76,8 +79,8 @@ A run that hits a limit is checked by hand, not counted as a failure.
 | `configs/baseline.yaml`, `configs/repair.yaml` | Instructions for the agent; identical except the diagnosis part |
 | `runs/<model>/<run_id>/` | One folder per run, grouped by model (e.g. `runs/claude-haiku-5.5/`): full agent log, result, score, the agent's code changes |
 | `runs/results.csv` | One row per run, all models (see the `model` column) |
-| `runs/labels.csv` | Hand label (agent / paper / setup), subtype and evidence for each failed run; joins on `run_id`. Subtypes: agent `gave_up`, `one_reading`, `wrong_choice`, `wrong_method`, `fabricated`; paper `missing_data`, `underspecified`; setup `dead_link`, `broken_dependency`, `api_block`. A contributing cause goes in the evidence |
-| `tips/<id>.md` | Phase 3 tips, one per paper still failing after Phase 2 |
+| `runs/labels.csv` | Hand label (agent / paper / setup), subtype and evidence for each failed run; joins on `run_id`. Subtypes include agent `gave_up`, `one_reading`, `wrong_choice`, `fabricated`, `wrong_unit`; paper `missing_data`, `underspecified`, `code_differs`, `code_changed`, `code_missing`; setup `dead_link`. A contributing cause goes in the evidence |
+| `tips/<id>.md` | Phase 3 tips for the 14- and 11-paper cohorts (the 15-paper cohort's are in each run's `tip.md` or `previous_failure.txt`) |
 | `sources/` | Original PDFs (not shown to the agent) |
 
 ## Rules for adding a paper
