@@ -29,11 +29,10 @@ model reproduced the same paper: if any run did, the cause was the agent.
 and neuspell-sclstm (81.92 or 83.00 vs 81.1, depending on which of the repo's scoring paths is used).
 Phase 1 failure labels: 5 agent, 2 paper. All 18 labels are in `runs/labels.csv`.
 
-`runs/` holds only the runs the paper uses: 31 for the 14-paper cohort, 38 for the 15-paper cohort, and 28 for the
-11-paper cohort (97 in all). Runs that the provider blocked or that crashed on an API error were rerun once and
-their folders removed, as were the Sonnet 5.5 pilot runs and runs with an older prompt (no tolerance line); all of
-these are in git history. One blocked run could not be rerun: WMT24++'s round 1, which needed WMT evaluation data
-that is no longer downloadable. The 15-paper cohort's run ids per round are listed in `PAPERS.md`.
+`runs/` holds only the runs the paper uses: 31 for the 14-paper cohort, 37 for the 15-paper cohort, and 28 for the
+11-paper cohort (96 in all). Runs that the provider blocked or that crashed on an API error were rerun once and
+their folders removed, as were the Sonnet 5.5 pilot runs and the 11-paper cohort's runs with an older prompt; all of
+these are in git history. The 15-paper cohort's run ids per round are listed in `PAPERS.md`.
 
 ## How it works
 - **Agent:** [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) v2.4.6, unmodified. It only has a terminal:

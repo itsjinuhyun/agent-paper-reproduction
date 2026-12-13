@@ -56,16 +56,19 @@ task definition is in `papers/<paper_id>/task.yaml`.
 | AddSent | Adversarial QA | F1 (single BiDAF), AddSent | `e931451` | 2.7 | 34.3 | 0.343 |
 | Certified Word Subst. | Certified robustness | Certified accuracy, IMDB CNN | `4fa78a4` | 3.8 | 72.5 | 0.725 |
 
-The WMT papers' official data download failed inside the container (HTTP 403), so their runs mount the evaluation
-data read-only at `/root/.mt-metrics-eval` (run ids ending `__wmt-inputs-provided`). In this cohort the repair and
-tip runs use `configs/repair.yaml` (without its tolerance line) plus a `## Previous attempt` paragraph: for repair, a
+The WMT papers' data download failed inside the container (HTTP 403), so their runs mount the evaluation data
+read-only at `/root/.mt-metrics-eval` (run ids ending `__wmt-inputs-provided`; for the WMT24++ rerun,
+`run.py --mount <data>:/root/.mt-metrics-eval`, with the data from `https://data.statmt.org/wmt26/mt-metrics-eval-v2.tgz`). Except for the controls, this cohort used an
+earlier copy of the prompt without the rule line "The result counts as reproduced only if…"; the tolerance is still
+stated in the diagnosis instructions. The repair and tip runs use
+`configs/repair.yaml` plus a `## Previous attempt` paragraph: for repair, a
 one-line summary of how round 1 failed; for the tip, guidance derived from the repair run's trace. Each run's text is
 in its `previous_failure.txt` or `tip.md`. Run ids by round (the round-3 folders are also named `repair`):
 
 | Paper | Round 1 | Repair | Control | Tip |
 |---|---|---|---|---|
 | Ties Matter | `20261205-132047` | `20261206-153935` | `20261209-131825` | – |
-| WMT24++ | blocked, excluded | `20261206-154019` | `20261209-132444` | – |
+| WMT24++ | `20261212-195227` (rerun) | – | – | – |
 | WMT20 Metrics | `20261205-132012` | `20261206-153936` | `20261209-133128` | `20261206-170752` |
 | TopicRank | `20261203-230231` | `20261206-153921` | `20261209-160024` | `20261206-170157` |
 | PositionRank | `20261203-230451` | `20261206-153836` | `20261209-140315` | `20261206-170157` |
@@ -74,8 +77,9 @@ in its `previous_failure.txt` or `tip.md`. Run ids by round (the round-3 folders
 | AddSent | `20261204-003851` | `20261212-192655` (rerun) | `20261209-140908` | `20261212-192659` (rerun) |
 | Certified Word Subst. | `20261204-002246` | `20261206-154141` (stopped at ~32 CPU min) | `20261209-151140` | `20261206-170715` |
 
-The six papers reproduced in round 1 (RaKUn, WMT19/21/23/24 Metrics, Soft Pairwise) have one run each. ASSET's and
-AddSent's original repair and tip runs were blocked; we reran them once with the same prompt and hint.
+The seven papers reproduced in round 1 (RaKUn, WMT19/21/23/24 Metrics, Soft Pairwise, WMT24++) have one run each.
+WMT24++'s original round 1 and ASSET's and AddSent's original repair and tip runs were blocked; we reran them once with
+the same prompt and hint. WMT24++'s original repair and control runs are no longer needed and were removed.
 
 ### 11-paper cohort (Natiq Khan)
 

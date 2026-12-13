@@ -143,6 +143,8 @@ def main():
     ap.add_argument("--model", default=os.getenv("MSWEA_MODEL_NAME", DEFAULT_MODEL))
     ap.add_argument("--tip", type=Path,
                     help="Phase 3: text file whose contents go in a '## Previous attempt' block before '## What to do'")
+    ap.add_argument("--mount", action="append", default=[], metavar="HOST:CONTAINER",
+                    help="extra read-only data mount, e.g. the WMT evaluation data at /root/.mt-metrics-eval")
     ap.add_argument("--step-limit", type=int)
     ap.add_argument("--cost-limit", type=float)
     ap.add_argument("--budget", type=float, default=float(os.getenv("PROJECT_BUDGET_USD", "20")),
@@ -191,7 +193,7 @@ def main():
         env=CONTAINER_ENV,
         timeout=task.get("command_timeout", 900),
         pull_timeout=900,
-        run_args=["--rm", "-v", f"{paper_dir}:/paper:ro"],
+        run_args=["--rm", "-v", f"{paper_dir}:/paper:ro"] + [x for m in args.mount for x in ("-v", f"{m}:ro")],
     )
     started = time.time()
     try:
