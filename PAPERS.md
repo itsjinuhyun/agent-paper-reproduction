@@ -38,7 +38,44 @@ task definition is in `papers/<paper_id>/task.yaml`.
 
 ### 15-paper cohort (Jarad Chen)
 
-TODO (Jarad): add your 15 papers.
+| Paper | Task | Target metric, data | Commit | Image | Target | Tolerance |
+|---|---|---|---|---|---|---|
+| RaKUn | Keyphrase extraction | F1, Inspec | `89ca6af` | 3.7 | 0.054 | 0.00054 |
+| WMT19 Metrics | MT metrics task | \|r\| (chrF), de-en system | `555c6f4` | 3.10 | 0.910 | 0.0091 |
+| WMT20 Metrics | MT metrics task | Pearson r (chrF), cs-en system | `555c6f4` | 3.10 | 0.872 | 0.00872 |
+| WMT21 Metrics | MT metrics task | Pearson r (chrF), en-ru system | `555c6f4` | 3.10 | 0.783 | 0.00783 |
+| WMT23 Metrics | MT metrics task | Overall score (chrF) | `3c8aac8` | 3.12 | 0.694 | 0.00694 |
+| WMT24 Metrics | MT metrics task | Average correlation (chrF) | `1b47eab` | 3.12 | 0.608 | 0.00608 |
+| Soft Pairwise | MT meta-evaluation | Distinct values (count), WMT22 en-de | `1b47eab` | 3.12 | 21 | 0.21 |
+| Ties Matter | MT meta-evaluation | Tie-calibrated accuracy (COMET-22), WMT22 en-de | `3c8aac8` | 3.12 | 0.594 | 0.00594 |
+| WMT24++ | MT meta-evaluation | MQM rank of refA, WMT24 en-de | `6d4b0bb` | 3.13 | 9 | 0.09 |
+| TopicRank | Keyphrase extraction | Precision@10, Inspec | `481da04` | 3.7 | 27.6 | 0.276 |
+| PositionRank | Keyphrase extraction | Precision@2, KDD | `0d3fb33` | 3.6 | 11.1 | 0.111 |
+| QAGS | Summarization metric | Pearson r×100 (BLEU-1), CNN/DM | `c007bec` | 3.8 | 29.68 | 0.2968 |
+| ASSET | Simplification data | Pearson r (BLEU vs fluency) | `7a1542a` | 3.8 | 0.42 | 0.0042 |
+| AddSent | Adversarial QA | F1 (single BiDAF), AddSent | `e931451` | 2.7 | 34.3 | 0.343 |
+| Certified Word Subst. | Certified robustness | Certified accuracy, IMDB CNN | `4fa78a4` | 3.8 | 72.5 | 0.725 |
+
+The WMT papers' official data download failed inside the container (HTTP 403), so their runs mount the evaluation
+data read-only at `/root/.mt-metrics-eval` (run ids ending `__wmt-inputs-provided`). In this cohort the repair and
+tip runs use `configs/repair.yaml` (without its tolerance line) plus a `## Previous attempt` paragraph: for repair, a
+one-line summary of how round 1 failed; for the tip, guidance derived from the repair run's trace. Each run's text is
+in its `previous_failure.txt` or `tip.md`. Run ids by round (the round-3 folders are also named `repair`):
+
+| Paper | Round 1 | Repair | Control | Tip |
+|---|---|---|---|---|
+| Ties Matter | `20261205-132047` | `20261206-153935` | `20261209-131825` | – |
+| WMT24++ | blocked, excluded | `20261206-154019` | `20261209-132444` | – |
+| WMT20 Metrics | `20261205-132012` | `20261206-153936` | `20261209-133128` | `20261206-170752` |
+| TopicRank | `20261203-230231` | `20261206-153921` | `20261209-160024` | `20261206-170157` |
+| PositionRank | `20261203-230451` | `20261206-153836` | `20261209-140315` | `20261206-170157` |
+| QAGS | `20261204-003638` | `20261206-153836` | `20261209-140726` | `20261206-170157` |
+| ASSET | `20261204-003627` | `20261212-192653` (rerun) | `20261209-140847` | – |
+| AddSent | `20261204-003851` | `20261212-192655` (rerun) | `20261209-140908` | `20261212-192659` (rerun) |
+| Certified Word Subst. | `20261204-002246` | `20261206-154141` (stopped at ~32 CPU min) | `20261209-151140` | `20261206-170715` |
+
+The six papers reproduced in round 1 (RaKUn, WMT19/21/23/24 Metrics, Soft Pairwise) have one run each. ASSET's and
+AddSent's original repair and tip runs were blocked; we reran them once with the same prompt and hint.
 
 ### 11-paper cohort (Natiq Khan)
 

@@ -29,10 +29,11 @@ model reproduced the same paper: if any run did, the cause was the agent.
 and neuspell-sclstm (81.92 or 83.00 vs 81.1, depending on which of the repo's scoring paths is used).
 Phase 1 failure labels: 5 agent, 2 paper. All 18 labels are in `runs/labels.csv`.
 
-`runs/` holds only the runs the paper uses: 31 for the 14-paper cohort, the 9 control runs for the 15-paper cohort,
-and 28 for the 11-paper cohort. Runs that the provider blocked or that crashed on an API error were rerun once and
+`runs/` holds only the runs the paper uses: 31 for the 14-paper cohort, 38 for the 15-paper cohort, and 28 for the
+11-paper cohort (97 in all). Runs that the provider blocked or that crashed on an API error were rerun once and
 their folders removed, as were the Sonnet 5.5 pilot runs and runs with an older prompt (no tolerance line); all of
-these are in git history.
+these are in git history. One blocked run could not be rerun: WMT24++'s round 1, which needed WMT evaluation data
+that is no longer downloadable. The 15-paper cohort's run ids per round are listed in `PAPERS.md`.
 
 ## How it works
 - **Agent:** [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) v2.4.6, unmodified. It only has a terminal:
@@ -83,7 +84,7 @@ A run that hits a limit is checked by hand, not counted as a failure.
 ## Rules for adding a paper
 - **Include only if:** the number comes from Python code; it runs on a laptop CPU (downloads < ~5 GB); no outside
   service is needed; code and data were public without sign-up.
-- **Target:** one number from the main results table, the paper's own method, first column. Tolerance = 1% of it.
+- **Target:** one reported number the released code should produce, usually from a main results table. Tolerance = 1% of it.
 - **Commit:** the last commit on or before the publication date (or the first commit with code, if uploaded later).
 - **Image:** `python:2.7` for Python 2 code, otherwise the newest Python 3 at the commit date.
 - **paper.md:** the full text from `pdftotext`, nothing removed.
